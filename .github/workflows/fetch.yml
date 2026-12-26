@@ -1,0 +1,34 @@
+name: fetch-ipa
+on:
+  push:
+    paths:
+      - '.github/workflows/fetch.yml'
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download IPA
+        run: |
+          curl -L --fail --retry 3 -o mcpe0143.ipa 'https://archive.org/download/alyssas-ios-ipa-archive/iOS%206/com.mojang.minecraftpe-iOS6.0-(Clutch-2.0.4).ipa'
+          SIZE=$(stat -c%s mcpe0143.ipa)
+          MAGIC=$(head -c2 mcpe0143.ipa)
+          echo "size=$SIZE magic=$MAGIC"
+          test "$MAGIC" = "PK"
+          test "$SIZE" -gt 20000000
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="ipa-$(date +%Y%m%d%H%M%S)"
+          gh release create "$TAG" mcpe0143.ipa --repo "$GITHUB_REPOSITORY" --title mcpe --notes relay
+          echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/mcpe0143.ipa" > status.txt
+      - name: Commit status
+        run: |
+          git config user.name relay
+          git config user.email relay@local
+          git add status.txt
+          git commit -m "status" || true
+          git push
